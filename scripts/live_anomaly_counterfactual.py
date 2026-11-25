@@ -17,6 +17,20 @@ Never rewrites `live/history.csv`, `live/weekly/*`, or
 happened. Writes a read-only report to
 `reports/results/live_anomaly_counterfactual.csv`.
 
+**Correction (deliverables task, Phase 0):** the first version of this
+report's 2026-11-20 row was a dry run computed Friday 16:34 UTC,
+before the US close -- intraday prices, recon_error 0.964. The real
+Saturday run (bot commit, `live/weekly/2026-11-20/diagnostics.json`)
+recorded 1.193 against the same persisted anchor model. Re-running
+this script now that the real diagnostics file is committed picks it
+up automatically (`_actual_diagnostics` always prefers a committed
+file over a dry run) -- that row is no longer a dry run, and nothing
+about it is a "counterfactual" distinct from "actual" either, since
+the model scoring it was already the persisted 10-23 anchor both
+times. Guarded below so this can't recur: a week whose market close
+isn't in the fetched data yet is skipped entirely, never silently
+scored on a partial/intraday window.
+
 Usage:
     python scripts/live_anomaly_counterfactual.py
 """
@@ -64,11 +78,26 @@ def main() -> int:
         return 1
     print(f"Anchor model fitted_at = {anchor.fitted_at.date()}")
 
+    # The authoritative "safe to score" boundary: the most recent
+    # COMPLETED week-end (same rule live.resolve_as_of itself uses to
+    # decide what live.run_once may decide for). A week-end date that
+    # merely equals the latest fetched price row can still be an
+    # in-progress week's partial stub (e.g. a Wednesday, if that's as
+    # far as this week's data goes) -- `last_price_date` alone would
+    # not catch that; `resolve_as_of` explicitly excludes it.
+    last_completed = live.resolve_as_of(market.returns.index)
     week_ends = sorted(backtest.week_end_dates(market.returns.index))
     live_weeks = [d for d in week_ends if d >= LIVE_START]
 
     rows = []
     for as_of in live_weeks:
+        if as_of > last_completed:
+            print(
+                f"Skipping {as_of.date()}: market close not yet in the "
+                f"fetched data (last completed week-end="
+                f"{last_completed.date()})."
+            )
+            continue
         window = market.returns.loc[:as_of]
         features = anomaly.build_features(window)
         recent = features.tail(anchor.result.seq_len)
