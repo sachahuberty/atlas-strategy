@@ -8,3 +8,4 @@ as_of,status,run_utc,one_way_wanted,one_way_executed,cap_binding,book_return,boo
 2026-12-04,ok,2026-12-05T09:54:04.533230+00:00,0.09907685704485115,0.02,True,0.006194846746320648,0.006174846746320648,0.0065351295963609335,"Turnover cap binding: wanted 0.0991 one-way, executed 0.0200."
 2026-12-11,ok,2026-12-12T16:09:46.569041+00:00,0.07083126866771346,0.02,True,-0.020687635616531752,-0.02070763561653175,-0.018440968897609378,"Turnover cap binding: wanted 0.0708 one-way, executed 0.0200."
 2026-12-18,ok,2026-12-19T07:07:06.037642+00:00,0.05438134380421764,0.02,True,0.00768136931944019,0.00766136931944019,0.006073118825682622,"Turnover cap binding: wanted 0.0544 one-way, executed 0.0200."
+unknown,held,2026-12-26T07:54:02.928586+00:00,,,False,,,,Data for the current week only reaches 2026-12-24 (Thursday); Friday's close has not posted yet. Holding this week.
