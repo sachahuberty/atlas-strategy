@@ -232,6 +232,12 @@ unplanned change, not a substitute for that decision.
 
 ## Results
 
+> **Trend filter on (2027-01-01).** Current strategy, 2014 to 2026-10-22,
+> net of costs: 6.3% a year, excess Sharpe 0.60, worst drop -19.3%. On 2022-2026 alone: 9.0% a year, excess Sharpe 0.65, worst drop -7.7%. Before the filter,
+> 2014-2026 was 6.9% a year, Sharpe 0.52, worst drop -23.2%. The S&P 500
+> still has the higher Sharpe over 2014-2026 (0.72), with a worst drop of
+> -33.7%. Source: `reports/results/summary.json`.
+
 > **Risk parity solver fix (2027-01-01).** `risk_parity` had always
 > returned equal weights because its optimizer never moved. Fixed and
 > re-measured: ATLAS's 2014-2026 excess Sharpe goes from 0.526 to
