@@ -294,6 +294,29 @@ def _select_gated_candidate(
     raise ValueError(f"Unknown black_litterman.gate: {gate!r}")
 
 
+def market_proxy_weights(class_bucket: pd.Series, cfg: dict) -> pd.Series:
+    """Market portfolio behind the Black-Litterman prior, chosen by
+    `black_litterman.market_proxy`: "permanent" (default) or
+    "sixty_forty"."""
+    name = cfg["black_litterman"].get("market_proxy", "permanent")
+    if name == "permanent":
+        return allocation.permanent(class_bucket)
+    if name == "sixty_forty":
+        return allocation.sixty_forty(class_bucket)
+    raise ValueError(f"Unknown black_litterman.market_proxy: {name!r}")
+
+
+def max_sharpe_exclusions(
+    class_bucket: pd.Series, cfg: dict
+) -> list[str] | None:
+    """Cash is left out of max-Sharpe when the volatility target sets the
+    cash share instead (docs/SOLVER_FIX.md); otherwise nothing is."""
+    vol = cfg.get("overlays", {}).get("vol_target", {})
+    if not vol.get("enabled", False):
+        return None
+    return list(class_bucket[class_bucket == "cash"].index)
+
+
 def _resolve_delta(
     market_weights: pd.Series, recent: pd.DataFrame, rf: float, bcfg: dict
 ) -> float:
@@ -552,7 +575,8 @@ def black_litterman_strategy(
     market_ticker = market_ticker or cfg["regimes"]["market_ticker"]
     bcfg = cfg["black_litterman"]
     excess_return_prior = bcfg.get("excess_return_prior", True)
-    market_weights = allocation.permanent(class_bucket)
+    market_weights = market_proxy_weights(class_bucket, cfg)
+    exclude = max_sharpe_exclusions(class_bucket, cfg)
     cash_tickers = class_bucket[class_bucket == "cash"].index
 
     def strategy_fn(as_of: pd.Timestamp, window: pd.DataFrame) -> pd.Series:
@@ -650,7 +674,7 @@ def black_litterman_strategy(
 
         candidates = {
             "black_litterman": allocation.max_sharpe(
-                mu_bl, cov, cfg, rf=opt_rf
+                mu_bl, cov, cfg, rf=opt_rf, exclude=exclude
             ),
             "gmv": allocation.gmv(cov, cfg),
             "risk_parity": allocation.risk_parity(cov, cfg),
