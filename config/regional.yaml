@@ -24,8 +24,8 @@ markets:
     report_start: "2014-01-01"
     windows:
       full: ["2014-01-01", "2026-10-22"]
-      2014_2021: ["2014-01-01", "2021-12-31"]
-      2022_on: ["2022-01-01", "2026-10-22"]
+      "2014_2021": ["2014-01-01", "2021-12-31"]
+      "2022_on": ["2022-01-01", "2026-10-22"]
     risk_free: {fred_series: ECBDFR, lag_months: 0}
     universe:                       # comment = US fund it stands in for
       EXSA.DE: equity               # SPY   STOXX Europe 600
@@ -59,8 +59,8 @@ markets:
     report_start: "2014-01-01"
     windows:
       full: ["2014-01-01", "2026-10-22"]
-      2014_2021: ["2014-01-01", "2021-12-31"]
-      2022_on: ["2022-01-01", "2026-10-22"]
+      "2014_2021": ["2014-01-01", "2021-12-31"]
+      "2022_on": ["2022-01-01", "2026-10-22"]
     risk_free: {fred_series: IRSTCI01JPM156N, lag_months: 1}
     universe:
       1305.T: equity                # TOPIX
@@ -92,8 +92,8 @@ markets:
     report_start: "2018-01-01"
     windows:
       full: ["2018-01-01", "2026-10-22"]
-      2018_2021: ["2018-01-01", "2021-12-31"]
-      2022_on: ["2022-01-01", "2026-10-22"]
+      "2018_2021": ["2018-01-01", "2021-12-31"]
+      "2022_on": ["2022-01-01", "2026-10-22"]
     risk_free: {fred_series: IR3TIB01CNM156N, lag_months: 1}
     universe:
       510300.SS: equity             # CSI 300

@@ -230,6 +230,13 @@ record (archive the current book under `live/archive/` and delete
 trading it forward -- this warning is a safety net for noticing an
 unplanned change, not a substitute for that decision.
 
+## Other markets
+
+The same Atlas, with no setting changed, was run on European, Japanese
+and Chinese funds: it clearly beats the local index in China and ties
+with it, adjusted for risk, in Europe and Japan. See
+[docs/REGIONAL_RESULTS.md](docs/REGIONAL_RESULTS.md).
+
 ## Results
 
 > **Trend filter on (2027-01-01).** Current strategy, 2014 to 2026-10-22,
