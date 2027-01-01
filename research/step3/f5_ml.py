@@ -12,7 +12,8 @@ import f2_risk as F2
 import lib
 import regimes
 
-FWD = 20            # trading days ahead
+FWD = int(os.environ.get("ML_FWD", 20))      # trading days ahead
+PLAIN = os.environ.get("ML_PLAIN") == "1"     # drop the market-wide features
 FIRST = 2010
 MODELS = ["ridge", "rf", "et", "lgbm", "xgb", "mlp"]
 TARGETS = ["scaled", "rank"]
@@ -89,7 +90,7 @@ def make(name):
 def fit_predict(job):
     model, target, year = job
     X, Y = PANEL
-    feat = [c for c in X.columns if c != "_end"]
+    feat = [c for c in X.columns if c != "_end" and not (PLAIN and c.startswith(("m_", "b_")))]
     dates = X.index.get_level_values(0)
     start = pd.Timestamp(f"{year}-01-01")
     tr = (X["_end"] < start).to_numpy() & X[feat].notna().all(axis=1).to_numpy() & Y[target].notna().to_numpy()

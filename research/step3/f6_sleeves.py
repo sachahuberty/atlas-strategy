@@ -74,6 +74,41 @@ def s_ml(ctx, pred, unis=("core5", "div13", "multi9"), ks=(3, 4), targets=("scal
     return w.rolling(4, min_periods=1).mean()
 
 
+def ml_score(ctx, preds):
+    """Average rank forecast over the learning models and horizons."""
+    out = []
+    for p in preds:
+        m = p["avg|rank"]
+        out.append(m / m.loc[:"2021-12-31"].stack().std())
+    return (sum(out) / len(out)).reindex(index=ctx.dates, columns=ctx.cols)
+
+
+def s_opt(ctx, ml=None, unis=("core5", "multi9", "div13"), strengths=(.25, .5), lams=(4., 8.), caps=(.35, .5), prior=.5):
+    """Atlas's recipe: equilibrium prior + momentum and ML views, then a
+    long-only mean-variance optimiser."""
+    from f9_bl import solve
+    vol = ctx.r.rolling(252).std().loc[ctx.dates] * np.sqrt(252)
+    z = sum((ctx.mom(f"{k}m") - (ctx.cashnav / ctx.cashnav.shift(k * 21) - 1).loc[ctx.dates].to_numpy()[:, None])
+            / (vol * np.sqrt(k / 12)) for k in (3, 6, 12)) / 3
+    z = z.clip(-2, 2)
+    if ml is not None:
+        z = (z + ml.clip(-2, 2) + .3) / 2
+    out = []
+    for u in unis:
+        n = B.UNIVERSES[u]
+        cov = ctx.cov(n, 126)
+        eq = np.array([x in B.EQUITY for x in n], float)
+        w0 = .6 * eq / eq.sum() + .4 * (1 - eq) / (1 - eq).sum()
+        Z = z[n].fillna(-1).to_numpy()
+        for st, lam, cap in itertools.product(strengths, lams, caps):
+            W = np.zeros((len(ctx.dates), len(n)))
+            for i, S in enumerate(cov):
+                S = S * 252
+                W[i] = solve(st * Z[i] * np.sqrt(np.diag(S)) + prior * 2.5 * S @ w0, S, lam, cap)
+            out.append(full(ctx, B.fill_cash(pd.DataFrame(W, ctx.dates, n))))
+    return (sum(out) / len(out)).rolling(4, min_periods=1).mean()
+
+
 def table(ctx, W, extra=None, **kw):
     rows = {}
     for k, w in W.items():
