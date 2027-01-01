@@ -169,6 +169,16 @@ def max_sharpe(
     Risk Parity don't have this degeneracy (their objectives reward
     low vol directly, not a return/vol ratio against rf=0) and are
     left free to hold cash as a genuine defensive asset.
+
+    Deliberately left at SLSQP's default tolerance, unlike the variance
+    objectives below. This objective is unit-free and already converges
+    to within ~0.002% of the best Sharpe, but it is FLAT in the cash
+    weight when excess returns are used (cash has ~0 excess return and
+    ~0 vol). Tightening the tolerance moves cash from ~4% to ~18% and
+    cuts book volatility from ~9.6% to ~8.3% for no measurable Sharpe
+    gain. How much risk to run is a strategy decision that needs its own
+    pre-registered test, not a by-product of a solver setting
+    (docs/SOLVER_FIX.md).
     """
     tickers = mu.index
     active = tickers.difference(exclude) if exclude else tickers
@@ -188,7 +198,6 @@ def max_sharpe(
         method="SLSQP",
         bounds=[(0.0, cap)] * n,
         constraints=(_sum_to_one(),),
-        options=_SLSQP_OPTIONS,
     )
     _warn_if_unconverged(result, "max_sharpe")
     weights = _renormalize(result.x, active)

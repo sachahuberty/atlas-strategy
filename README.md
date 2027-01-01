@@ -216,6 +216,15 @@ unplanned change, not a substitute for that decision.
 
 ## Results
 
+> **Risk parity solver fix (2027-01-01).** `risk_parity` had always
+> returned equal weights because its optimizer never moved. Fixed and
+> re-measured: ATLAS's 2014-2026 excess Sharpe goes from 0.526 to
+> **0.521** (Permanent 0.505, S&P 500 0.720). Every `risk_parity`
+> benchmark row below predates the fix and is really an equal-weight
+> book, and `gmv` rows are slightly off. Current numbers, and the effect
+> on the live book: **`docs/SOLVER_FIX.md`**. Rebuild them with
+> `python scripts/build_results.py`.
+
 > **Contamination notice (2026-11-01, corrected 2026-11-20).** The
 > 2022-2026 OOS window below has been looked at, directly or
 > indirectly, by roughly 171 configuration choices across this
