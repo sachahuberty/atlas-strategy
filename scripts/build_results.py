@@ -2,8 +2,8 @@
 
 Runs the exact live strategy, the six classical benchmarks and a
 buy-and-hold market ETF on one fixed data snapshot, and writes
-`reports/results/summary.json`, `gate_census.csv` and
-`regime_timeline.csv`. Takes roughly 15 minutes on a laptop (weekly HMM
+`reports/results/summary.json`, `equity_curves.csv` (weekly, for the
+dashboard), `gate_census.csv` and `regime_timeline.csv`. Takes roughly 15 minutes on a laptop (weekly HMM
 fits). All logic lives in `atlas.reporting`.
 
 2022 onward is a contaminated development set, not a clean test (see
@@ -92,6 +92,12 @@ def main() -> None:
 
     out = data.PROJECT_ROOT / "reports" / "results"
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    reporting.weekly_curves_df(
+        {"atlas": results["atlas"], "permanent": results["permanent"],
+         "sixty_forty": results["sixty_forty"],
+         args.market_ticker.lower(): results[market_key]},
+        REPORT_START,
+    ).to_csv(out / "equity_curves.csv", float_format="%.5f")
     in_report = {
         d: v for d, v in bl_log.items() if d >= pd.Timestamp(REPORT_START)
     }

@@ -7,6 +7,7 @@ by `scripts/build_results.py`, not by this test suite.
 """
 
 import copy
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -329,3 +330,12 @@ def test_ablation_table_shape_and_structural_no_ops():
     )]
     assert (no_ops["structural_no_op"]).all()
     assert (no_ops["delta_excess_sharpe"] == 0.0).all()
+
+
+def test_weekly_curves_start_at_one_and_compound():
+    days = pd.bdate_range("2020-01-01", periods=12)
+    result = SimpleNamespace(daily_returns=pd.Series(0.01, index=days))
+    curves = reporting.weekly_curves_df({"a": result}, str(days[2].date()))
+    assert curves["a"].iloc[0] == 1.0
+    assert curves.index[0] == days[1]
+    assert curves["a"].iloc[-1] == pytest.approx(1.01 ** 10)

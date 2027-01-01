@@ -635,6 +635,11 @@ def _decide(
             "permanent_return": _realized_week_return(
                 perm, market.prices, anchor, as_of
             ),
+            # Buy and hold of the S&P 500 ETF, for the dashboard.
+            "benchmark_return": _realized_week_return(
+                pd.Series({cfg["dashboard"]["benchmark_ticker"]: 1.0}),
+                market.prices, anchor, as_of,
+            ),
             "anchor": anchor.isoformat(),
         }
     elif warm_start_weeks > 0:

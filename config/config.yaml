@@ -455,3 +455,40 @@ simulation:
   n_scenarios: 1000
   horizons_years: [1, 2, 4]
   stress_scenarios: [gfc_2008, covid_2020, rates_2022]
+
+dashboard:                         # dashboard.py: the public weekly page.
+                                    # It reads the live records below and
+                                    # never decides anything.
+  benchmark_ticker: SPY            # "the S&P 500" on the page
+  source_url: "https://github.com/sachahuberty/atlas-strategy"
+  versions:                        # one live record per strategy version;
+                                    # folders are relative to live/
+    - name: "Version 1"
+      folder: archive/pre_trend_filter
+      started: "2026-10-23"
+      summary: "The first live record, without the trend filter."
+      caveat: >-
+        Its balanced-risk portfolio gave every ETF the same weight because
+        of a bug, fixed on January 1, 2027.
+    - name: "Version 2"
+      folder: "."
+      started: "2026-12-31"
+      summary: >-
+        It adds a trend filter: an ETF below its 210-day average is replaced
+        with Treasury bills.
+      caveat: ""
+  week_notes:                      # known problems with one recorded week
+    "2026-11-06": >-
+      This alarm was false. The detector was being retrained every week by
+      mistake, which was fixed on November 20, 2026.
+  changes:
+    - date: "2026-10-23"
+      text: >-
+        Live record starts. Two earlier weeks were run with a bug in the
+        interest-rate input; they are archived and not counted.
+    - date: "2026-11-20"
+      text: "The anomaly detector stops retraining itself every week."
+    - date: "2027-01-01"
+      text: "The balanced-risk portfolio is fixed: it had always been equal-weight."
+    - date: "2027-01-01"
+      text: "Trend filter added. The live record restarts as version 2."

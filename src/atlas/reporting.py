@@ -259,6 +259,22 @@ def benchmark_strategies(
     }
 
 
+def weekly_curves_df(
+    results: dict[str, backtest.BacktestResult], start: str
+) -> pd.DataFrame:
+    """Growth of 1 from `start`, net of costs, at each week's last close
+    (one column per strategy), starting with a row of ones."""
+    daily = pd.DataFrame({k: r.daily_returns for k, r in results.items()})
+    before = daily.index[daily.index < pd.Timestamp(start)]
+    nav = (1.0 + daily.loc[start:]).cumprod()
+    weekly = nav.loc[sorted(backtest.week_end_dates(nav.index))]
+    base = before[-1] if len(before) else nav.index[0]
+    first = pd.DataFrame(1.0, index=[base], columns=nav.columns)
+    out = pd.concat([first, weekly])
+    out.index.name = "date"
+    return out
+
+
 # --------------------------------------------------------------------- #
 # Metrics by window
 # --------------------------------------------------------------------- #
