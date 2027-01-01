@@ -22,7 +22,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from atlas import anomaly, backtest, data, live, state as state_mod, strategy
+from atlas import (
+    anomaly, backtest, data, live, overlays, state as state_mod, strategy,
+)
 
 
 # --------------------------------------------------------------------- #
@@ -178,6 +180,13 @@ def _seed_state(
     return path
 
 
+def _cash_start_cfg():
+    """The live config, but a new record is funded from cash."""
+    cfg = data.load_config()
+    cfg["live"]["warm_start_weeks"] = 0
+    return cfg
+
+
 def _toy_target():
     return pd.Series({"EQ": 0.4, "FI": 0.2, "CO": 0.2, "CA": 0.2})
 
@@ -304,6 +313,9 @@ def bt_reference():
         rf_series=market.rf_series,
         meanrev_eligible=meanrev,
     )
+    # Same wrapping as `live.build_strategy`: the trend filter is part of
+    # the strategy whenever the config enables it.
+    bl_fn = overlays.with_risk_overlays(bl_fn, cfg, market.class_bucket)
     recorded = {}
 
     def recorder(d, w):
@@ -362,6 +374,10 @@ def test_replay_parity_matches_backtest_target(
     )
 
     # Diagnostics captured the real pipeline and serialize to disk.
+    trend = res.diagnostics["overlays"]["trend_filter"]
+    assert trend["moved_to_cash"] == pytest.approx(sum(trend["sold"].values()))
+    for ticker in trend["sold"]:
+        assert res.target_weights[ticker] == 0.0
     bl = res.diagnostics["black_litterman"]
     assert bl["gate"]["selected"] in {"black_litterman", "gmv", "risk_parity"}
     assert "posture" in bl["regime"]
@@ -540,7 +556,7 @@ def test_funding_path_executes_full_and_sums_to_one(tmp_path, monkeypatch):
     _mock_fixed_decision(monkeypatch, market, target)
 
     sp = tmp_path / "state.json"  # absent -> uninitialized
-    res = live.run_once(as_of=as_of, cfg=data.load_config(), state_path=sp)
+    res = live.run_once(as_of=as_of, cfg=_cash_start_cfg(), state_path=sp)
 
     assert res.status == live.STATUS_OK
     assert res.diagnostics["is_funding"] is True
@@ -559,6 +575,52 @@ def test_funding_path_executes_full_and_sums_to_one(tmp_path, monkeypatch):
     saved = state_mod.load_state(sp)
     assert saved["initialized"] is True
     assert saved["weights_as_of"] == pd.Timestamp(as_of).isoformat()
+
+
+def test_warm_start_book_matches_the_backtest_book(monkeypatch):
+    market = _toy_market(n=60)
+    cfg = data.load_config()
+    week_ends = sorted(backtest.week_end_dates(market.returns.index))
+
+    def strat(as_of, window):
+        """A target that moves every week, so the turnover cap binds."""
+        odd = week_ends.index(as_of) % 2
+        return pd.Series(
+            {"EQ": 0.7, "FI": 0.1, "CO": 0.1, "CA": 0.1} if odd
+            else {"EQ": 0.1, "FI": 0.2, "CO": 0.2, "CA": 0.5}
+        )
+
+    monkeypatch.setattr(live, "build_strategy", lambda *a, **k: strat)
+    monkeypatch.setattr(live, "compute_meanrev_eligible", _no_meanrev)
+    as_of = week_ends[-1]
+    book = live.warm_start_book(cfg, {}, market, as_of, weeks=1000)
+    bt = backtest.run(strat, market.returns, cfg)
+    pd.testing.assert_series_equal(
+        book, bt.weights.loc[as_of], check_names=False, atol=1e-10
+    )
+
+
+def test_new_record_starts_from_the_warm_book_within_the_cap(
+    tmp_path, monkeypatch
+):
+    market = _toy_market()
+    as_of = max(backtest.week_end_dates(market.returns.index))
+    _mock_fixed_decision(monkeypatch, market, _toy_target())
+    start = pd.Series({"EQ": 0.1, "FI": 0.1, "CO": 0.1, "CA": 0.7})
+    monkeypatch.setattr(live, "warm_start_book", lambda *a: start)
+    cfg = data.load_config()
+    sp = tmp_path / "state.json"  # absent -> new record
+
+    res = live.run_once(as_of=as_of, cfg=cfg, state_path=sp)
+
+    assert res.status == live.STATUS_OK
+    assert res.diagnostics["is_funding"] is False
+    cap = cfg["rebalance"]["max_weekly_turnover"]
+    assert res.one_way_executed == pytest.approx(cap)
+    assert res.executed_weights.sum() == pytest.approx(1.0)
+    assert any("New live record" in m for m in res.messages)
+    assert res.diagnostics["performance"]["book_return"] is None
+    assert state_mod.load_state(sp)["initialized"] is True
 
 
 # --------------------------------------------------------------------- #
@@ -1020,7 +1082,7 @@ def test_uninitialized_state_no_config_change_warning(tmp_path, monkeypatch):
     _mock_fixed_decision(monkeypatch, market, _toy_target())
 
     sp = tmp_path / "state.json"  # absent -> uninitialized, funding path
-    res = live.run_once(as_of=as_of, cfg=data.load_config(), state_path=sp)
+    res = live.run_once(as_of=as_of, cfg=_cash_start_cfg(), state_path=sp)
     assert res.status == live.STATUS_OK
     assert res.diagnostics["is_funding"] is True
     assert res.diagnostics["config_changed"] is False

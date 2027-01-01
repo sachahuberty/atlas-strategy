@@ -93,3 +93,17 @@ def test_market_proxy_and_cash_exclusion_follow_config():
         strategy.market_proxy_weights(
             CLASS_BUCKET, {"black_litterman": {"market_proxy": "x"}}
         )
+
+
+def test_trend_filter_reports_what_it_sold():
+    seen = {}
+    cfg = {"overlays": {"trend_filter": {"enabled": True,
+                                         "lookback_days": 210}}}
+    fn = overlays.with_risk_overlays(
+        lambda as_of, window: _equal(), cfg, CLASS_BUCKET, seen.update
+    )
+    r = _returns()
+    w = fn(r.index[-1], r)
+    assert seen["trend_filter"]["sold"] == pytest.approx({"DOWN": 0.25})
+    assert seen["trend_filter"]["moved_to_cash"] == pytest.approx(0.25)
+    assert w["CASH"] == pytest.approx(0.5)

@@ -194,6 +194,22 @@ both) as the audit trail, not deleted; `live/state.json` was removed
 corrected config, verified by dry run to produce a diversified
 ~21-holding book with no asset above ~6.2%.
 
+**Second live record restart: the trend filter (2027-01-01).** The live
+strategy now applies the step 2 trend filter: an asset whose price is
+below its own 210-day average is held in cash (BIL) instead. This is a
+strategy change, so the live record restarts. The first one
+(2026-10-23 to 2026-12-24, ten decisions) is kept at
+`live/archive/pre_trend_filter/`, with its last `state.json`. The next
+decision (expected: the Monday 2027-01-04 14:00 UTC run, deciding
+2026-12-31 because Friday is a holiday) opens the new record with the book
+the strategy would hold after its previous 104 weekly decisions
+(`live.warm_start_weeks`), not from cash. With a 2% weekly turnover cap
+the book depends on its past: on 2026-11-20, a cash start would have given
+97% cash and short-term bonds, against 52% for the backtested book, and
+the gap would have taken months to close. The fitted anomaly model is kept, so its refit date
+does not change. Measured effect and its limits:
+`docs/STEP2_RESULTS.md`.
+
 **Config-change guard vs. warning.** Only one setting is a hard guard:
 `live.run_once` refuses outright (`STATUS_FAILED`, no mutation) to
 trade an initialized book forward if its state's recorded
@@ -239,6 +255,10 @@ unplanned change, not a substitute for that decision.
 > current config's; both were separately misreported as ~0.98 before
 > that, due to a units bug. Full detail, both configs' corrected
 > statistics, and the re-selection outcome: **`docs/RESELECTION.md`**.
+> **Update (2027-01-01):** the trend filter was chosen after looking at
+> data up to 2026-10-22, so the clean record of the current strategy
+> starts with its restart at the 2026-12-31 decision. What follows
+> describes the first record, now archived.
 > **The only clean record is the live book from 2026-10-23 onward**:
 > no data from after that date has been used to choose any setting in
 > this project, which is exactly why the live record from that date on

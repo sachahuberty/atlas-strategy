@@ -278,10 +278,18 @@ momentum:
                                      # bucket 12-1 rank gets a positive view
   max_view_magnitude: 0.03          # bounded per-asset view cap (S4/S11)
 
+live:
+  warm_start_weeks: 104             # a new live record starts from the
+                                    # book the strategy would hold after
+                                    # this many weekly decisions, as in
+                                    # the backtest. 0 = fund from cash.
+
 overlays:                          # step 2 (docs/STEP2_PREREG.md), applied
                                     # after the optimizer; risky -> cash only
   trend_filter:
-    enabled: false
+    enabled: true                   # on since 2027-01-01, with a live
+                                    # record restart (README); measured in
+                                    # docs/STEP2_RESULTS.md
     lookback_days: 210              # 10-month rule (Faber 2007)
   vol_target:
     enabled: false                  # also removes cash from max-Sharpe

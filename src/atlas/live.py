@@ -369,10 +369,12 @@ def build_strategy(
     anomaly_record=None,
     anomaly_model_store=None,
     anomaly_on_refit=None,
+    overlay_record=None,
 ) -> strategy.StrategyFn:
     """Construct the weekly decision function exactly as notebook 09's
     frozen OOS run does: `black_litterman_strategy`, wrapped with
-    `with_anomaly_override` when `modules.anomaly_override` is on.
+    `with_anomaly_override` when `modules.anomaly_override` is on, then
+    with the risk overlays `cfg["overlays"]` enables (trend filter).
 
     Unlike the notebook (which wraps unconditionally), the anomaly
     override here is gated on the config flag. In production the flag is
@@ -403,7 +405,52 @@ def build_strategy(
             model_store=anomaly_model_store,
             on_refit=anomaly_on_refit,
         )
-    return overlays.with_risk_overlays(bl_fn, cfg, class_bucket)
+    return overlays.with_risk_overlays(
+        bl_fn, cfg, class_bucket, record=overlay_record
+    )
+
+
+def warm_start_book(
+    cfg: dict,
+    posture_cfg: dict,
+    market: MarketData,
+    as_of: pd.Timestamp,
+    weeks: int,
+) -> pd.Series:
+    """The book the strategy would hold at `as_of`, before that week's
+    trade, had it run live for the previous `weeks` weeks.
+
+    With a weekly turnover cap the book depends on its past: one funded
+    from cash on a given day can stay far from the backtested book for
+    months. A new live record therefore starts from this replay, which
+    uses the same drift and sizing as every live week."""
+    returns = market.returns
+    strat = build_strategy(
+        cfg, posture_cfg, market.class_bucket, market.rf_series,
+        compute_meanrev_eligible(market.prices, cfg),
+    )
+    week_ends = sorted(
+        d for d in backtest.week_end_dates(returns.index) if d < as_of
+    )
+    if not week_ends:
+        raise ValueError(f"No completed week before {as_of.date()}.")
+    book, anchor = None, None
+    for d in week_ends[-weeks:]:
+        target = strat(d, returns.loc[:d])
+        target = target.reindex(returns.columns).fillna(0.0)
+        current = (
+            pd.Series(0.0, index=returns.columns)
+            if book is None
+            else state_mod.drift_weights(book, returns, anchor, d)
+        )
+        sizing = backtest.size_trade(
+            target - current,
+            is_funding=book is None,
+            no_trade_band=cfg["rebalance"]["no_trade_band"],
+            turnover_cap=cfg["rebalance"]["max_weekly_turnover"],
+        )
+        book, anchor = current + sizing.executed_trade, d
+    return state_mod.drift_weights(book, returns, anchor, as_of)
 
 
 def _empty_result(
@@ -540,6 +587,7 @@ def _decide(
             )
 
     # 1. Reconcile: drift last week's stored weights forward to as_of.
+    warm_start_weeks = int(cfg.get("live", {}).get("warm_start_weeks", 0))
     performance: dict = {
         "book_return": None,
         "book_return_net": None,
@@ -589,6 +637,15 @@ def _decide(
             ),
             "anchor": anchor.isoformat(),
         }
+    elif warm_start_weeks > 0:
+        current = warm_start_book(
+            cfg, posture_cfg, market, as_of, warm_start_weeks
+        )
+        is_funding = False
+        messages.append(
+            "New live record: starting from the book the strategy would "
+            f"hold after its previous {warm_start_weeks} weekly decisions."
+        )
     else:
         current = pd.Series(0.0, index=tickers)
         is_funding = True
@@ -597,6 +654,7 @@ def _decide(
     # 2. Decide: call the SAME strategy the backtest calls, once.
     bl_diag: dict = {}
     anomaly_diag: dict = {}
+    overlay_diag: dict = {}
     # The anomaly model store/refit-sink (external review, Part A): the
     # store's `.load` happens inside `with_anomaly_override` when the
     # strategy is built below, so a refit this call persists to disk
@@ -615,6 +673,7 @@ def _decide(
         compute_meanrev_eligible(market.prices, cfg),
         bl_record=bl_diag.update,
         anomaly_record=anomaly_diag.update,
+        overlay_record=overlay_diag.update,
         anomaly_model_store=anomaly_store if anomaly_on else None,
         anomaly_on_refit=(
             (lambda result, fitted_at: refit_sink.update(
@@ -671,6 +730,7 @@ def _decide(
         "rf": bl_diag.get("rf"),
         "black_litterman": bl_diag,
         "anomaly": anomaly_diag or {"active": False, "reason": "disabled"},
+        "overlays": overlay_diag,
         "turnover": {
             "wanted_one_way": sizing.wanted_one_way,
             "executed_one_way": sizing.executed_one_way,

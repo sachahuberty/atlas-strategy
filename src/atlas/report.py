@@ -266,7 +266,12 @@ def _weights_table(target, current, buckets, cap) -> str:
     for ticker, w in held.items():
         cur = float(current.get(ticker, 0.0)) if current is not None else None
         delta = (w - cur) if cur is not None else None
-        capped = at_cap and w >= cap - 1e-6
+        # Cash can exceed the per-asset cap: the trend filter parks sold
+        # positions there. Above it, cash is not "at the cap".
+        parked = str(buckets.get(ticker)) == "cash" and at_cap and (
+            w > cap + 1e-6
+        )
+        capped = at_cap and w >= cap - 1e-6 and not parked
         cls = " class='capped'" if capped else ""
         bucket = _BUCKET_LABEL.get(str(buckets.get(ticker)), "-")
         cur_cell = _pct(cur) if current is not None else "n/a"
@@ -395,6 +400,7 @@ def _drivers_section(run) -> str:
         _views_block(bl, diag.get("modules", {})),
         _gate_block(bl),
         _anomaly_block(diag.get("anomaly", {})),
+        _trend_block((diag.get("overlays") or {}).get("trend_filter")),
     ]
     return _card("What Drove It", "".join(parts))
 
@@ -563,6 +569,33 @@ def _anomaly_block(anom) -> str:
         f"<p>Reconstruction error <b>{_num(err, 5)}</b> vs threshold "
         f"<b>{_num(thr, 5)}</b>.</p>{verdict}"
     )
+
+
+def _trend_block(trend) -> str:
+    """Which positions the trend filter sold into cash. Empty when the
+    filter is off (or for runs that predate it)."""
+    if not trend:
+        return ""
+    days = trend.get("lookback_days")
+    sold = {
+        t: w for t, w in (trend.get("sold") or {}).items() if w >= 0.0005
+    }
+    if not sold:
+        text = (
+            f"<p>Every position is above its own {days}-day average; "
+            "nothing was moved to cash.</p>"
+        )
+    else:
+        names = ", ".join(
+            f"{escape(str(t))} ({_pct(w)})" for t, w in sold.items()
+        )
+        text = (
+            f"<p class='callout'>Below their own {days}-day average, so "
+            "the target replaces them with "
+            f"{escape(str(trend.get('cash_ticker')))}: {names}. Total: "
+            f"<b>{_pct(trend.get('moved_to_cash'))}</b>.</p>"
+        )
+    return f"<h3>Trend filter</h3>{text}"
 
 
 def _context_section(run, history) -> str:

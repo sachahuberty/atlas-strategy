@@ -43,9 +43,8 @@ required margin and keeps the drawdown within -20%.
 
 ## Status
 
-Every new option is off in `config/config.yaml`. The live strategy is
-unchanged. Turning the trend filter on is a strategy change, so it should
-come with a decision on restarting the live record.
+The **trend filter is on** in the live strategy since 2027-01-01, with a
+live record restart (see `README.md`). The other options stay off.
 
 Files: `step2_grid.csv`, `step2_folds.csv`, `step2_decision.json` and
 `step2_single_look.json` in `reports/results/`. The single look applied

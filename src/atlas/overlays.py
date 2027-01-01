@@ -8,7 +8,8 @@ weights are only ever reduced.
 Public API:
     trend_filter(weights, returns, cash_ticker, lookback_days)
     vol_target(weights, returns, cash_ticker, target_vol, lookback_days)
-    with_risk_overlays(strategy_fn, cfg, class_bucket) -> StrategyFn
+    with_risk_overlays(strategy_fn, cfg, class_bucket, record=None)
+        -> StrategyFn
 """
 
 from __future__ import annotations
@@ -68,12 +69,30 @@ def vol_target(
     return _move_to_cash(weights, target_vol / realized, cash_ticker)
 
 
+def _trend_diagnostics(
+    before: pd.Series, after: pd.Series, cash_ticker: str, lookback_days: int
+) -> dict:
+    """What the trend filter sold this week, for the weekly report."""
+    sold = (before - after).drop(cash_ticker)
+    sold = sold[sold > 1e-6].sort_values(ascending=False)
+    return {
+        "lookback_days": lookback_days,
+        "cash_ticker": cash_ticker,
+        "sold": {t: float(w) for t, w in sold.items()},
+        "moved_to_cash": float(sold.sum()),
+    }
+
+
 def with_risk_overlays(
-    strategy_fn: StrategyFn, cfg: dict, class_bucket: pd.Series
+    strategy_fn: StrategyFn,
+    cfg: dict,
+    class_bucket: pd.Series,
+    record: Callable[[dict], None] | None = None,
 ) -> StrategyFn:
     """Wrap `strategy_fn` with whichever overlays `cfg["overlays"]`
     enables: trend filter first, then volatility target on what is left.
-    Returns `strategy_fn` itself when both are off."""
+    Returns `strategy_fn` itself when both are off. `record`, if given,
+    receives `{"trend_filter": ...}` at every decision."""
     ocfg = cfg.get("overlays", {})
     trend = ocfg.get("trend_filter", {})
     vol = ocfg.get("vol_target", {})
@@ -86,9 +105,14 @@ def with_risk_overlays(
     ) -> pd.Series:
         weights = strategy_fn(as_of, window)
         if trend.get("enabled", False):
+            before = weights
             weights = trend_filter(
-                weights, window, cash_ticker, trend["lookback_days"]
+                before, window, cash_ticker, trend["lookback_days"]
             )
+            if record is not None:
+                record({"trend_filter": _trend_diagnostics(
+                    before, weights, cash_ticker, trend["lookback_days"]
+                )})
         if vol.get("enabled", False):
             weights = vol_target(
                 weights, window, cash_ticker, vol["target_vol"],

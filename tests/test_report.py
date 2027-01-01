@@ -367,3 +367,26 @@ def test_config_unchanged_shows_no_warning(tmp_path):
     diag["previous_config_hash"] = None
     html = _render(_ok_run(diagnostics=diag), tmp_path=tmp_path)
     assert "Config changed" not in html
+
+
+def test_trend_filter_names_what_it_sold(tmp_path):
+    diag = _diagnostics()
+    diag["overlays"] = {
+        "trend_filter": {
+            "lookback_days": 210, "cash_ticker": "BIL",
+            "sold": {"SLV": 0.2}, "moved_to_cash": 0.2,
+        }
+    }
+    target = pd.Series({"IWM": 0.2, "QQQ": 0.2, "VEA": 0.2, "BIL": 0.4})
+    text = _render(
+        _ok_run(diagnostics=diag, target_weights=target), tmp_path=tmp_path
+    )
+    assert "Trend filter" in text
+    assert "SLV (20.0%)" in text
+    # Cash above the per-asset cap is parked there, not "at the cap".
+    row = text[text.index("BIL", text.index("The Book")):][:40]
+    assert "cap-flag" not in row
+
+
+def test_trend_filter_absent_when_off(tmp_path):
+    assert "Trend filter" not in _render(_ok_run(), tmp_path=tmp_path)
