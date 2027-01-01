@@ -1,0 +1,9 @@
+{
+  "goal_met_in_sample": false,
+  "selected": null,
+  "improvement_if_goal_not_met": "trend",
+  "spy_excess_sharpe": 0.8485619717514529,
+  "spy_max_drawdown": -0.33717268745960105,
+  "data_through": "2021-12-31",
+  "config_hash": "08e537d04f43"
+}
