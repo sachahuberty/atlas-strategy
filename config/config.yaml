@@ -278,7 +278,18 @@ momentum:
                                      # bucket 12-1 rank gets a positive view
   max_view_magnitude: 0.03          # bounded per-asset view cap (S4/S11)
 
+overlays:                          # step 2 (docs/STEP2_PREREG.md), applied
+                                    # after the optimizer; risky -> cash only
+  trend_filter:
+    enabled: false
+    lookback_days: 210              # 10-month rule (Faber 2007)
+  vol_target:
+    enabled: false                  # also removes cash from max-Sharpe
+    target_vol: 0.10
+    lookback_days: 63
+
 black_litterman:
+  market_proxy: permanent           # or sixty_forty
   excess_return_prior: true         # ANALYSIS_V4 Sec 2.1/6 Tier 1 action 5:
                                      # Pi = delta*Sigma*w_mkt is an EXCESS
                                      # return (He-Litterman reverse

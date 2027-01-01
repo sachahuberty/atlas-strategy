@@ -64,6 +64,7 @@ from . import (
     backtest,
     data,
     meanreversion,
+    overlays,
     state as state_mod,
     strategy,
     universe,
@@ -395,14 +396,14 @@ def build_strategy(
         record=bl_record,
     )
     if cfg["modules"].get("anomaly_override", False):
-        return strategy.with_anomaly_override(
+        bl_fn = strategy.with_anomaly_override(
             bl_fn,
             cfg,
             record=anomaly_record,
             model_store=anomaly_model_store,
             on_refit=anomaly_on_refit,
         )
-    return bl_fn
+    return overlays.with_risk_overlays(bl_fn, cfg, class_bucket)
 
 
 def _empty_result(
