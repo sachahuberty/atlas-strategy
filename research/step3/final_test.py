@@ -26,6 +26,9 @@ if __name__ == "__main__":
     f = OUT + "_inputs.pkl"
     if os.path.exists(f):
         sig, P = pd.read_pickle(f)
+        for p in P:     # same scale whatever the end date of the data
+            m = [k for k in p if not k.startswith("avg")]
+            p["avg|rank"] = sum(p[k] / p[k].loc[:"2021-12-31"].stack().std() for k in m) / len(m)
     else:
         sig, P = regimes.all_signals(c), preds(c)
         pd.to_pickle((sig, P), f)

@@ -112,7 +112,8 @@ def predictions(ctx, last):
         out[f"{m}|{t}"] = s.sort_index()
     for t in TARGETS:       # consensus model (session 7)
         z = [out[f"{m}|{t}"].rank(axis=1, pct=True) for m in MODELS]
-        out[f"avg|{t}"] = sum(out[f"{m}|{t}"] / out[f"{m}|{t}"].stack().std() for m in MODELS) / len(MODELS)
+        out[f"avg|{t}"] = sum(
+            out[f"{m}|{t}"] / out[f"{m}|{t}"].loc[:"2021-12-31"].stack().std() for m in MODELS) / len(MODELS)
     return out
 
 

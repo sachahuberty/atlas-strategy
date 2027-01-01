@@ -447,3 +447,66 @@ simulation:
   n_scenarios: 1000
   horizons_years: [1, 2, 4]
   stress_scenarios: [gfc_2008, covid_2020, rates_2022]
+
+sleeve_mix:                        # step 3 (docs/STEP3_RESULTS.md). Four
+                                    # strategies side by side, in
+                                    # sleeves.py and sleeve_models.py.
+                                    # Every value was set on data through
+                                    # 2021-12-31 and frozen before the
+                                    # 2022-2026 test.
+  enabled: false                   # false = live keeps the current
+                                    # strategy. Turning it on is Sacha's
+                                    # decision.
+  history_start: "2006-01-01"      # models learn from the 2008 crisis too
+  first_date: "2010-01-01"         # first decision (two years of models)
+  max_weekly_turnover: 1.0         # the 2% cap cannot leave risk in time
+  per_asset_cap: null              # the sleeves are diversified by design
+  shares: {equity: 0.25, risk: 0.25, momentum: 0.25, forecast: 0.25}
+  universes:
+    core: [SPY, QQQ, GLD, TLT, IEF]
+    equity_gold: [SPY, QQQ, GLD]
+    broad: [SPY, QQQ, IWM, EFA, VWO, VNQ, GLD, IEF, TLT]
+    risky: [SPY, QQQ, IWM, EFA, VWO, VNQ, DBC, GLD, TLT, HYG, LQD]
+    all_classes: [SPY, QQQ, IWM, EFA, VWO, VNQ, DBC, GLD, TLT, IEF, LQD, HYG, TIP]
+  min_history_days: 126
+  covariance_shrinkage: 0.1
+  trend:
+    window_days: 200
+    band: 0.02
+    variance_clock: {days: 200, min_days: 20, max_days: 400}
+  calm: {vol_window_days: 20, vol_quantile: 0.8}
+  canary: [VWO, AGG]
+  defensive:
+    cash: BIL
+    assets: [TIP, DBC, IEF, TLT, LQD, AGG, GLD]
+    score: sma_13m
+    top: 3
+  equity: {market: SPY, assets: [SPY, QQQ]}
+  risk:
+    universes: [core, equity_gold, broad]
+    weightings: [inverse_vol, equal_risk]
+    lookback_days: [63, 126]
+    full_above: 0.3333333333
+  rotation: {weighting: inverse_vol, lookback_days: 63, smoothing_weeks: 4}
+  momentum:
+    universes: [core, risky, all_classes]
+    scores: [return_3m, return_6m, average_1_3_6_12, sma_13m]
+    top: [3, 4]
+  forecast:
+    universes: [core, all_classes, broad]
+    top: [3, 4]
+    first_year: 2010
+    horizon_days: [10, 20, 60]
+    models: [ridge, extra_trees, lightgbm, neural_net]
+    scale_until: "2021-12-31"
+  normality:
+    market: SPY
+    bond: IEF
+    long_bond: TLT
+    credit: LQD
+    first_year: 2008
+    rsi_days: 14
+    hidden_layers: [[6, 2, 6], [4], [2]]
+    seeds: [0, 1, 2]
+    quantiles: [0.90, 0.95]
+    max_iter: 150

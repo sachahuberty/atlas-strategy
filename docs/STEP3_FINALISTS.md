@@ -8,12 +8,12 @@ Code: `research/step3/finalists.py` and `final_test.py`.
 | Family | Variants | Typical Sharpe (median) | Chance that the best variant is just luck* |
 |---|---|---|---|
 | Momentum rotation | 19,200 | 0.55 | 34% |
-| Risk parity, trend, volatility target | 10,140 | 0.64 | 54% |
-| Momentum + minimum variance | 14,400 | 0.62 | 58% |
-| Stock-market regimes (trend, HMM, K-Means, autoencoder) | 9,504 | 0.67 | 34% |
-| Machine learning, 2010-2021 | 7,056 | 0.75 | 14% |
-| Views + optimiser (Atlas recipe), 2010-2021 | 486 | 0.82 | |
-| Mean reversion | 216 | 0.36 | 24% |
+| Risk parity, trend, volatility target | 10,140 | 0.63 | 54% |
+| Momentum + minimum variance | 14,400 | 0.63 | 58% |
+| Stock-market regimes (trend, HMM, K-Means, autoencoder) | 9,504 | 0.65 | 34% |
+| Machine learning, 2010-2021 | 7,056 | 0.72 | 14% |
+| Views + optimiser (Atlas recipe), 2010-2021 | 486 | 0.80 | |
+| Mean reversion | 216 | 0.33 | 24% |
 
 *Probability of backtest overfitting: how often the best variant on half
 of the data falls below the median on the other half. SPY: Sharpe 0.55
