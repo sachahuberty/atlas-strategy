@@ -1263,3 +1263,12 @@ def test_anomaly_override_live_persistence_matches_backtest(
     assert "loaded" in sources[1:], anomaly_sources  # a load actually happened
     assert "refit" in sources[1:], anomaly_sources  # ...and a later refit
     assert any(fired), anomaly_sources  # the injected burst fired at least once
+
+
+def test_config_hash_ignores_the_dashboard_but_not_the_strategy():
+    cfg = data.load_config()
+    before = live._config_hash(cfg)
+    cfg["dashboard"]["changes"] = []
+    assert live._config_hash(cfg) == before
+    cfg["rebalance"]["max_weekly_turnover"] = 0.03
+    assert live._config_hash(cfg) != before

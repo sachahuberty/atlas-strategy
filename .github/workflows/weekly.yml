@@ -137,6 +137,13 @@ jobs:
           path: live/report_latest.html
           if-no-files-found: warn
 
+      # The public page restates what was just recorded. It must never
+      # stop the allocation itself from being committed.
+      - name: Build dashboard
+        if: steps.run.outputs.status == 'ok' || steps.run.outputs.status == 'held'
+        continue-on-error: true
+        run: python scripts/build_dashboard.py
+
       # Commit only when the run did not fail. A failed run leaves
       # state.json byte-identical (run_once's invariant), so there is no
       # partial state to commit; skip it entirely.
@@ -152,6 +159,7 @@ jobs:
           git config user.name "atlas-bot"
           git config user.email "atlas-bot@users.noreply.github.com"
           git add live
+          if [ -d dashboard ]; then git add dashboard; fi
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else

@@ -861,7 +861,10 @@ def _realized_week_return(
 
 def _config_hash(cfg: dict) -> str:
     """Short, stable digest of the config that produced a run, for the
-    report footer's provenance line."""
+    report footer's provenance line. The `dashboard` section is left
+    out: it only words the public page, so editing it is not a change of
+    strategy."""
+    cfg = {k: v for k, v in cfg.items() if k != "dashboard"}
     blob = json.dumps(cfg, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:12]
 

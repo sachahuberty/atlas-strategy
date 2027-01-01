@@ -230,6 +230,16 @@ record (archive the current book under `live/archive/` and delete
 trading it forward -- this warning is a safety net for noticing an
 unplanned change, not a substitute for that decision.
 
+## Dashboard
+
+`python scripts/build_dashboard.py` writes `dashboard/index.html`, one
+self-contained page: the current portfolio, why it holds it, what it
+traded, the live results of each strategy version and the backtest. The
+weekly job rebuilds it after each decision. It only restates what the
+runs recorded (`src/atlas/dashboard.py`). When the strategy changes, add
+a version and a line to `dashboard:` in `config/config.yaml`; the page
+itself does not change.
+
 ## Results
 
 > **Trend filter on (2027-01-01).** Current strategy, 2014 to 2026-10-22,
