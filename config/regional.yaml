@@ -1,0 +1,140 @@
+# Atlas on other markets (docs/REGIONAL_PROTOCOL.md). Every Atlas
+# setting stays in config.yaml; this file only says which funds stand in
+# for the US ones and where prices come from.
+
+end_date: "2026-10-22"             # same last day as the official US results
+price_start: "2010-01-01"
+trading_days_per_year: null        # null = counted in each market's calendar
+stress_cost_multiplier: 3
+
+jgb:                               # Japanese bond funds only start in late
+                                    # 2017, so returns are computed from the
+                                    # Ministry of Finance's daily yields
+  url: "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/historical/jgbcme_all.csv"
+  annual_fee: 0.001                 # about what a Japanese bond ETF charges
+
+fred_url: "https://fred.stlouisfed.org/graph/fredgraph.csv?id="
+
+markets:
+  europe:
+    name: Europe
+    currency: EUR
+    index_ticker: EXSA.DE           # STOXX Europe 600, dividends included
+    index_name: STOXX Europe 600
+    report_start: "2014-01-01"
+    windows:
+      full: ["2014-01-01", "2026-10-22"]
+      2014_2021: ["2014-01-01", "2021-12-31"]
+      2022_on: ["2022-01-01", "2026-10-22"]
+    risk_free: {fred_series: ECBDFR, lag_months: 0}
+    universe:                       # comment = US fund it stands in for
+      EXSA.DE: equity               # SPY   STOXX Europe 600
+      IQQY.DE: equity               # VTI   MSCI Europe
+      EXW1.DE: equity               # EFA   Euro Stoxx 50
+      EXS1.DE: equity               # VEA   DAX
+      EXSC.DE: equity               # ACWI  large caps
+      EXSD.DE: equity               # VWO   mid caps
+      EXSE.DE: equity               # IWM   small caps
+      EXV3.DE: equity               # QQQ   technology
+      EUNH.DE: fixed_income         # AGG   all euro government bonds
+      IBCN.DE: fixed_income         # BSV   government 3-5 years
+      EUNW.DE: fixed_income         # HYG   high yield
+      IBCM.DE: fixed_income         # IEF   government 7-10 years
+      IBCS.DE: fixed_income         # LQD   corporate
+      DBXP.DE: fixed_income         # SHY   government 1-3 years
+      IBCI.DE: fixed_income         # TIP   inflation-linked
+      IBCL.DE: fixed_income         # TLT   government 15-30 years
+      4GLD.DE: commodity            # GLD
+      PHAG.MI: commodity            # SLV
+      CRUD.MI: commodity            # USO
+      EXXY.DE: commodity            # DBC
+      IQQP.DE: real_estate          # VNQ
+      XEON.DE: cash                 # BIL
+
+  japan:
+    name: Japan
+    currency: JPY
+    index_ticker: 1305.T            # TOPIX, dividends included
+    index_name: TOPIX
+    report_start: "2014-01-01"
+    windows:
+      full: ["2014-01-01", "2026-10-22"]
+      2014_2021: ["2014-01-01", "2021-12-31"]
+      2022_on: ["2022-01-01", "2026-10-22"]
+    risk_free: {fred_series: IRSTCI01JPM156N, lag_months: 1}
+    universe:
+      1305.T: equity                # TOPIX
+      1330.T: equity                # Nikkei 225
+      1311.T: equity                # TOPIX Core 30, the largest companies
+      1625.T: equity                # electronics
+      1622.T: equity                # cars
+      1615.T: equity                # banks
+      1621.T: equity                # pharmaceuticals
+      1619.T: equity                # construction and materials
+      JGB2: fixed_income            # government bonds by maturity, computed
+      JGB5: fixed_income
+      JGB7: fixed_income
+      JGB10: fixed_income
+      JGB20: fixed_income
+      JGB30: fixed_income
+      1540.T: commodity             # gold
+      1542.T: commodity             # silver
+      1671.T: commodity             # oil
+      1541.T: commodity             # platinum (no liquid broad fund)
+      1343.T: real_estate           # J-REIT
+      CASH: cash                    # overnight rate, computed
+
+  china: &china
+    name: China
+    currency: CNY
+    index_ticker: 510300.SS         # CSI 300, dividends included
+    index_name: CSI 300
+    report_start: "2018-01-01"
+    windows:
+      full: ["2018-01-01", "2026-10-22"]
+      2018_2021: ["2018-01-01", "2021-12-31"]
+      2022_on: ["2022-01-01", "2026-10-22"]
+    risk_free: {fred_series: IR3TIB01CNM156N, lag_months: 1}
+    universe:
+      510300.SS: equity             # CSI 300
+      510500.SS: equity             # CSI 500, mid caps
+      510050.SS: equity             # SSE 50, the largest companies
+      510180.SS: equity             # SSE 180
+      510880.SS: equity             # high dividend
+      159901.SZ: equity             # Shenzhen 100
+      159902.SZ: equity             # Shenzhen smaller companies
+      159915.SZ: equity             # ChiNext, growth
+      511010.SS: fixed_income       # government 5 years
+      511220.SS: fixed_income       # city investment bonds
+      518880.SS: commodity          # gold, the only old enough fund
+      CASH: cash                    # 3-month interbank rate, computed
+
+  china_2015:                       # second China run, to include the 2015
+    <<: *china                      # crash: shorter warm-up, one bond fund
+    name: China from 2015
+    report_start: "2015-01-01"
+    windows:
+      full: ["2015-01-01", "2026-10-22"]
+    universe:
+      510300.SS: equity
+      510500.SS: equity
+      510050.SS: equity
+      510180.SS: equity
+      510880.SS: equity
+      159901.SZ: equity
+      159902.SZ: equity
+      159915.SZ: equity
+      511010.SS: fixed_income
+      518880.SS: commodity
+      CASH: cash
+
+# Errors in Yahoo's prices, found by comparing each fund with its market
+# before any backtest was run. `drop` removes a wrong close (the previous
+# one is kept); `rescale` multiplies every earlier price.
+price_fixes:
+  159901.SZ: {drop: ["2021-04-09"]}              # price doubled for one day
+  510500.SS: {drop: ["2015-04-13", "2015-04-14", "2022-08-26"]}
+                                                 # beyond the 10% daily limit
+  511220.SS:
+    drop: ["2023-01-13"]                         # ten times too high
+    rescale: {"2014-12-16": 0.1}                 # 10-for-1 split not applied
