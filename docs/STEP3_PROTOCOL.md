@@ -99,3 +99,20 @@ with and without the tailwind). We also know today that bonds fell in
 Two profiles are looked for: **balanced** (best score) and **growth**
 (highest return among variants with a drawdown no worse than about -30%
 and a Sharpe above SPY's).
+
+## Addendum 2 (2027-01-01, before the ensembles)
+
+- Sacha's IE course is a second source of ideas: HMM and K-Means regimes,
+  autoencoder anomaly score, "time dilation" moving average (session 7),
+  z-score dips (session 10), HRP and risk parity (session 4).
+- **Extra data for stock-market regime signals: 2001-2007.** The S&P 500
+  and Nasdaq daily indices for 1999-2018 that ship with the `arch`
+  package cover the slow 2000-2002 bear market, which our ETFs do not.
+  Result: the anomaly and volatility signals, the best on 2008-2021, fail
+  there (Nasdaq drawdown -62%), while trend signals hold (-9% to -23%).
+  They are fast-crash detectors only, so they are used multiplied by a
+  trend signal, never alone: `risk = trend x calm`.
+- Picking the best variant of a family does not work: in the risk family
+  the best variant in one half of the blocks ends up at the median in the
+  other half (probability of overfitting 54%). So the finalists are
+  averages over settings, not single best variants.
