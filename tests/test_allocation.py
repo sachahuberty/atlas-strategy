@@ -15,6 +15,7 @@ from atlas.allocation import (
     max_sharpe,
     mean_returns,
     permanent,
+    risk_contribution_shares,
     risk_parity,
     sixty_forty,
     tracking_error_min,
@@ -160,6 +161,91 @@ def test_risk_parity_contributions_are_approximately_equal(synthetic_returns):
     w = risk_parity(cov, CFG)
     risk_contrib = w.to_numpy() * (cov.to_numpy() @ w.to_numpy())
     assert risk_contrib.std() < 1e-3
+
+
+# --- solver convergence on a realistic multi-asset covariance --------
+# The 4-asset iid fixture above has equal weight as its true answer, so
+# it cannot tell a converged optimizer from one that never moved.
+# Vols here span T-bills (0.3%) to silver (32%), like the real universe.
+def _diagonal_cov(vols):
+    tickers = [f"A{i}" for i in range(len(vols))]
+    return pd.DataFrame(
+        np.diag(np.square(vols)), index=tickers, columns=tickers
+    )
+
+
+def _multi_asset_cov():
+    vols = np.array(
+        [0.003, 0.015, 0.02, 0.05, 0.06, 0.07, 0.08, 0.14, 0.15, 0.16,
+         0.17, 0.18, 0.20, 0.22, 0.32]
+    )
+    n = len(vols)
+    corr = np.full((n, n), 0.2)
+    corr[7:, 7:] = 0.6
+    np.fill_diagonal(corr, 1.0)
+    tickers = [f"A{i}" for i in range(n)]
+    return pd.DataFrame(
+        np.outer(vols, vols) * corr, index=tickers, columns=tickers
+    )
+
+
+def test_risk_parity_known_answer_is_inverse_vol_when_uncorrelated():
+    vols = np.array([0.01, 0.05, 0.10, 0.20])
+    w = risk_parity(
+        _diagonal_cov(vols), {"constraints": {"per_asset_cap": 1.0}}
+    )
+    expected = (1.0 / vols) / (1.0 / vols).sum()
+    assert w.to_numpy() == pytest.approx(expected, abs=1e-5)
+
+
+def test_risk_parity_equalizes_risk_shares_on_multi_asset_covariance():
+    cov = _multi_asset_cov()
+    w = risk_parity(cov, {"constraints": {"per_asset_cap": 1.0}})
+    shares = risk_contribution_shares(w, cov)
+    assert shares.to_numpy() == pytest.approx(
+        [1.0 / len(cov)] * len(cov), abs=1e-4
+    )
+
+
+def test_risk_parity_is_not_equal_weight_when_vols_differ():
+    cov = _multi_asset_cov()
+    cfg = {"constraints": {"per_asset_cap": 0.2}}
+    w = risk_parity(cov, cfg)
+    _assert_valid_weights(w, cap=0.2)
+    # Riskiest asset gets far less than 1/n, and no asset dominates risk.
+    assert w.iloc[-1] < 0.5 / len(cov)
+    equal = pd.Series(1.0 / len(cov), index=cov.index)
+    assert (
+        risk_contribution_shares(w, cov).max()
+        < risk_contribution_shares(equal, cov).max()
+    )
+
+
+@pytest.mark.parametrize("cap", [0.5, 0.2])
+def test_gmv_satisfies_optimality_conditions(cap):
+    cov = _multi_asset_cov()
+    w = gmv(cov, {"constraints": {"per_asset_cap": cap}})
+    _assert_valid_weights(w, cap=cap)
+    # KKT: marginal variance is equal across interior assets, no lower
+    # for assets held at zero, no higher for assets held at the cap.
+    marginal = pd.Series(cov.to_numpy() @ w.to_numpy(), index=cov.index)
+    interior = (w > 1e-5) & (w < cap - 1e-5)
+    level = marginal[interior].mean()
+    tol = 1e-3 * marginal.max()
+    assert (marginal[interior] - level).abs().max() < tol
+    assert (marginal[w <= 1e-5] >= level - tol).all()
+    assert (marginal[w >= cap - 1e-5] <= level + tol).all()
+
+
+def test_optimizers_are_invariant_to_covariance_units():
+    # Daily vs annualized covariance must not change the answer: this
+    # is the property the unscaled objectives violated.
+    cov = _multi_asset_cov()
+    cfg = {"constraints": {"per_asset_cap": 0.2}}
+    for fn in (gmv, risk_parity):
+        assert fn(cov, cfg).to_numpy() == pytest.approx(
+            fn(cov / 252.0, cfg).to_numpy(), abs=1e-4
+        )
 
 
 def test_hrp_respects_constraints(synthetic_returns):

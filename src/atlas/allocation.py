@@ -59,6 +59,8 @@ Public API (stage 11 Step 6):
 
 from __future__ import annotations
 
+import logging
+
 import numpy as np
 import pandas as pd
 from scipy.cluster.hierarchy import linkage
@@ -69,6 +71,25 @@ from sklearn.covariance import LedoitWolf
 from .metrics import ann_return, ann_vol, portfolio_vol, utility
 
 TRADING_DAYS_PER_YEAR = 252
+
+logger = logging.getLogger(__name__)
+
+# Numerical solver settings, not strategy parameters. SLSQP's default
+# ftol (1e-6) is an ABSOLUTE tolerance on the objective: an annualized
+# variance is ~1e-4 to 1e-2, so an unscaled variance objective stops
+# early. Every variance objective here is divided by `_variance_scale`
+# and solved to this tighter tolerance.
+_SLSQP_OPTIONS = {"ftol": 1e-12, "maxiter": 1000}
+
+
+def _variance_scale(cov_vals: np.ndarray) -> float:
+    """Average asset variance, used to make objectives unit-free."""
+    return float(np.mean(np.diag(cov_vals)))
+
+
+def _warn_if_unconverged(result, name: str) -> None:
+    if not result.success:
+        logger.warning("%s did not converge: %s", name, result.message)
 
 
 def mean_returns(
@@ -167,7 +188,9 @@ def max_sharpe(
         method="SLSQP",
         bounds=[(0.0, cap)] * n,
         constraints=(_sum_to_one(),),
+        options=_SLSQP_OPTIONS,
     )
+    _warn_if_unconverged(result, "max_sharpe")
     weights = _renormalize(result.x, active)
     return weights.reindex(tickers).fillna(0.0)
 
@@ -179,37 +202,68 @@ def gmv(cov: pd.DataFrame, cfg: dict) -> pd.Series:
     cap = cfg["constraints"]["per_asset_cap"]
     n = len(tickers)
 
+    scale = _variance_scale(cov_vals)
+
     result = minimize(
-        lambda w: w @ cov_vals @ w,
+        lambda w: w @ cov_vals @ w / scale,
         np.full(n, 1.0 / n),
         method="SLSQP",
         bounds=[(0.0, cap)] * n,
         constraints=(_sum_to_one(),),
+        options=_SLSQP_OPTIONS,
     )
+    _warn_if_unconverged(result, "gmv")
     return _renormalize(result.x, tickers)
 
 
+def risk_contribution_shares(
+    weights: pd.Series, cov: pd.DataFrame
+) -> pd.Series:
+    """Each asset's share of portfolio variance: w_i (Sigma w)_i /
+    (w' Sigma w). Sums to 1; all equal to 1/n at exact risk parity."""
+    w = weights.reindex(cov.index).fillna(0.0).to_numpy()
+    marginal = cov.to_numpy() @ w
+    return pd.Series(w * marginal / (w @ marginal), index=cov.index)
+
+
 def risk_parity(cov: pd.DataFrame, cfg: dict) -> pd.Series:
-    """Weights equalizing per-asset risk contributions (S5)."""
+    """Weights equalizing per-asset risk contributions (S5).
+
+    The objective works on risk contribution SHARES (fractions of
+    portfolio variance), not raw contributions. Raw squared deviations
+    on a multi-asset covariance are ~1e-6 or smaller, below SLSQP's
+    default tolerance, so the previous version stopped at its starting
+    point and returned exact equal weights on every date (found
+    2027-01-01). When the per-asset cap binds (e.g. a T-bill ETF),
+    exact parity is infeasible and this is the least-squares closest
+    feasible book.
+    """
     tickers = cov.index
     cov_vals = cov.values
     cap = cfg["constraints"]["per_asset_cap"]
     n = len(tickers)
 
     def objective(w: np.ndarray) -> float:
-        port_var = w @ cov_vals @ w
-        risk_contrib = w * (cov_vals @ w)
-        target = port_var / n
-        return float(np.sum((risk_contrib - target) ** 2))
+        marginal = cov_vals @ w
+        shares = w * marginal / (w @ marginal)
+        return float(n * np.sum((shares - 1.0 / n) ** 2))
+
+    # Inverse-vol start: exact parity when correlations are equal.
+    inverse_vol = 1.0 / np.sqrt(np.diag(cov_vals))
+    start = cap_and_renormalize(
+        pd.Series(inverse_vol / inverse_vol.sum(), index=tickers), cap
+    ).to_numpy()
 
     result = minimize(
         objective,
-        np.full(n, 1.0 / n),
+        start,
         method="SLSQP",
         # strictly positive lower bound: risk contributions need w > 0
         bounds=[(1e-6, cap)] * n,
         constraints=(_sum_to_one(),),
+        options=_SLSQP_OPTIONS,
     )
+    _warn_if_unconverged(result, "risk_parity")
     return _renormalize(result.x, tickers)
 
 
@@ -223,9 +277,11 @@ def tracking_error_min(
     cap = cfg["constraints"]["per_asset_cap"]
     n = len(tickers)
 
+    scale = _variance_scale(cov_vals)
+
     def tracking_variance(w: np.ndarray) -> float:
         active = w - benchmark
-        return float(active @ cov_vals @ active)
+        return float(active @ cov_vals @ active) / scale
 
     result = minimize(
         tracking_variance,
@@ -233,7 +289,9 @@ def tracking_error_min(
         method="SLSQP",
         bounds=[(0.0, cap)] * n,
         constraints=(_sum_to_one(),),
+        options=_SLSQP_OPTIONS,
     )
+    _warn_if_unconverged(result, "tracking_error_min")
     return _renormalize(result.x, tickers)
 
 
@@ -247,6 +305,7 @@ def efficient_frontier(
     mu_vals = mu.values
     cap = cfg["constraints"]["per_asset_cap"]
     n = len(tickers)
+    scale = _variance_scale(cov_vals)
     bounds = [(0.0, cap)] * n
     x0 = np.full(n, 1.0 / n)
 
@@ -257,11 +316,12 @@ def efficient_frontier(
             {"type": "eq", "fun": lambda w, t=target: w @ mu_vals - t},
         )
         result = minimize(
-            lambda w: w @ cov_vals @ w,
+            lambda w: w @ cov_vals @ w / scale,
             x0,
             method="SLSQP",
             bounds=bounds,
             constraints=constraints,
+            options=_SLSQP_OPTIONS,
         )
         if not result.success:
             continue
