@@ -64,3 +64,38 @@ and with one extra day of execution delay.
   reported but does not change the recommendation by itself.
 - The number of variants tried and the probability of backtest
   overfitting (CSCV) are reported.
+
+## Addendum 1 (2027-01-01, after the momentum grid, before every other run)
+
+Sacha also asked to use Ernie Chan's *Algorithmic Trading* (Wiley, 2013).
+Ideas taken from it, all tuned on data through 2021 like the rest:
+
+- Time-series momentum with separate look-back and holding periods
+  (ex. 6.1), held in overlapping tranches, and the same combined with a
+  short-term mean-reversion entry (ch. 6).
+- Cross-sectional mean reversion between ETFs, only for ETFs in an
+  uptrend (ch. 4, "imposing a momentum filter on mean-reversal
+  strategies").
+- CPPI-style drawdown control: exposure shrinks as the drawdown
+  approaches a limit (ch. 8).
+- Leading risk indicators: high yield credit and equity volatility
+  (ch. 8).
+- Kelly reasoning for allocation under a leverage limit (ex. 8.2).
+
+Not testable with our data: futures roll returns (ch. 5 and 6), short
+legs, intraday strategies and news or order-flow signals.
+
+**Extra robustness check, the bond tailwind.** The momentum grid's best
+scores on 2008-2021 are bond-heavy mixes. Yields fell for most of that
+window, so bond ETFs earned far more than the 0.5% to 2.5% that yields
+offered at the end of 2021. That part could not repeat, and this was
+known at the end of 2021. So every variant is run twice: on actual data,
+and on data where each bond ETF's average excess return is lowered to
+what end-2021 yields offered (`lib.remove_bond_tailwind`). The selection
+score becomes the **lowest of the four excess Sharpe ratios** (two halves,
+with and without the tailwind). We also know today that bonds fell in
+2022, so this rule is not blind, but it uses only end-2021 information.
+
+Two profiles are looked for: **balanced** (best score) and **growth**
+(highest return among variants with a drawdown no worse than about -30%
+and a Sharpe above SPY's).
