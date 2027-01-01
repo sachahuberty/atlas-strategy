@@ -10,7 +10,9 @@ numbers are net of 10 bp costs and use one scoring function
 **The goal of better 2022-2026 results is not met.** None of the six
 finalists beats the current Atlas on that period, by return or by Sharpe.
 The mix recommended before the test reaches a Sharpe of 0.38, against
-0.57 for the current Atlas and 0.51 for SPY.
+0.57 for the current Atlas and 0.51 for SPY. The best test result is still
+that of step 2: the current Atlas with the trend filter (0.65, worst drop
+-7.7%).
 
 | 2022-01 to 2026-10-22 | Return | Volatility | Sharpe | Worst drop | Sharpe, costs x3 and one day late |
 |---|---|---|---|---|---|
@@ -21,6 +23,7 @@ The mix recommended before the test reaches a Sharpe of 0.38, against
 | 5. Atlas optimiser with new views | 9.7% | 11.7% | 0.51 | -15.4% | 0.46 |
 | 6. Growth mix, half E | 7.8% | 11.2% | 0.37 | -15.7% | 0.29 |
 | Current Atlas | 9.8% | 10.5% | 0.57 | -15.9% | |
+| Current Atlas + trend filter (step 2) | 9.0% | 7.6% | 0.65 | -7.7% | |
 | Permanent portfolio (repo version) | 9.4% | 8.7% | 0.62 | -13.4% | |
 | SPY | 11.9% | 17.3% | 0.51 | -24.5% | |
 
@@ -84,7 +87,17 @@ that the best variant of a family is luck (CSCV): momentum 34%, risk
 parity 54%, minimum variance 58%, regimes 34%, machine learning 14%, mean
 reversion 24%.
 
-__F8__
+## The current Atlas with 180 other settings
+
+Asset cap (20%, 35%, 50%), weekly turnover cap (2% to none), trend filter,
+market proxy and risk aversion, on 2014-2021. The best setting reaches a
+Sharpe of 0.68 and the median 0.51, against 0.85 for SPY. None meets the
+rule of addendum 3, so none was run on 2022-2026.
+
+The grid also says what the step 2 trend filter is worth. In 90 pairs
+with and without it, the worst drop is smaller in all 90, but the Sharpe
+is higher in only a third. With the settings Atlas uses today it helps
+(0.56 against 0.49). It is reliable protection, not a source of return.
 
 ## From the course and the book
 
@@ -109,6 +122,8 @@ targets.
 The recommended mix is in `src/atlas/sleeves.py` and `sleeve_models.py`,
 **off** in `config/config.yaml`, and reproduces the research weights. It
 needs LightGBM, which is not in the requirements files yet. The
-live strategy is unchanged. The test does not support replacing it. The
+live strategy is unchanged. The test does not support replacing it with
+the mix. The trend filter of step 2 is the only change with better numbers
+both before and during the test, and it is also off. The
 only clean way left to compare the two is to record the new mix each week
 next to the live one, without acting on it.
