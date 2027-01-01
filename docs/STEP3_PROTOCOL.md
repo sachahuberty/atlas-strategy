@@ -116,3 +116,18 @@ and a Sharpe above SPY's).
   the best variant in one half of the blocks ends up at the median in the
   other half (probability of overfitting 54%). So the finalists are
   averages over settings, not single best variants.
+
+## Addendum 3 (2027-01-01, after the six finalists were tested, before any result of family 8)
+
+Family 8 (the current Atlas engine with 180 other settings) was started
+before the test but was still running when the six finalists were frozen.
+Rule for it, written before reading any of its results:
+
+- Same data (2014-2021) and same score (lower excess Sharpe of the two
+  halves). The pick is the setting with the best score.
+- It goes to the 2022-2026 test only if it meets the finalist rule above:
+  a higher excess Sharpe than SPY on the whole selection window (0.849).
+- If tested, it is a seventh look, beyond the limit of six, and is
+  reported as such.
+- No other new variant is run on 2022-2026. In particular, adding
+  commodities because they did well in the test is excluded.
