@@ -444,3 +444,13 @@ def describe(g) -> str:
          f"short {v['short']}" if v["short"] else "", f"smooth {v['smooth']}" if v["smooth"] else "",
          f"core {v['core']}" if v["core"] else "", "monthly" if v["every"] == 4 else ""]
     return " | ".join(x for x in t if x)
+
+
+@njit(parallel=True, cache=True)
+def mean_weights(genomes, mult, S, avail, vol, cov, G, F, U, grp, fx, ci):
+    """Average target weights of many strategies."""
+    parts = np.zeros((16, S.shape[1], S.shape[2]))
+    for k in prange(16):
+        for n in range(k, len(genomes), 16):
+            parts[k] += mult[n] * weights(genomes[n], S, avail, vol, cov, G, F, U, grp, fx, ci)
+    return parts.sum(axis=0) / mult.sum()

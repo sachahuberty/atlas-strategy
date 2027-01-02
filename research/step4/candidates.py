@@ -14,7 +14,8 @@ D = "/home/user/s4/"
 def committee(P, genomes, w=None):
     """Average weights of many settings."""
     E = en.Engine(P, [(str(P.dates[0].date()), str(P.dates[-1].date()))])
-    W = sum(E.weights(g) * (1 / len(genomes) if w is None else w[i]) for i, g in enumerate(genomes))
+    g = np.asarray(genomes, np.int64)
+    W = en.mean_weights(g, np.ones(len(g)) if w is None else np.asarray(w, float), *E.a)
     return pd.DataFrame(W, P.dates, P.roles)
 
 
@@ -55,3 +56,53 @@ def train_stats(W_by_panel, panels):
         o = E.book(W.to_numpy())[1]
         out += [o[0], score(np.append(o, 0)[None])[0], o[1], o[2]]
     return dict(zip("sr score mdd ret sr0 score0 mdd0 ret0".split(), out))
+
+
+def scale(P, W, target=.12, maxlev=2.0):
+    """Borrow (or hold cash) so that expected volatility stays at target."""
+    w = W.to_numpy().copy()
+    c = P.roles.index("CASH")
+    x = w.copy()
+    x[:, c] = 0
+    v = np.sqrt(np.einsum("ti,tij,tj->t", x, P.cov, x))
+    # slow estimate: the average of now and the past year
+    v = pd.Series(v).rolling(52, min_periods=1).mean().to_numpy() * .5 + v * .5
+    x *= np.minimum(maxlev, target / np.maximum(v, 1e-4))[:, None]
+    x[:, c] = 1 - x.sum(1)
+    return pd.DataFrame(x, P.dates, P.roles)
+
+
+def tsmom(P, target=.10, long_only=False):
+    """Moskowitz, Ooi, Pedersen 2012: long what rose over 12 months, short
+    what fell, each position at the same risk."""
+    import signals as s
+    m = P.S[s.SIG.index("mom12")]
+    w = np.sign(m) / P.vol * P.avail
+    if long_only:
+        w = np.maximum(w, 0)
+    n = np.maximum(P.avail.sum(1, keepdims=True), 1)
+    w = w * .10 / n * 2
+    w[:, P.roles.index("CASH")] = 0
+    W = pd.DataFrame(w, P.dates, P.roles)
+    W["CASH"] = 1 - W.sum(axis=1)
+    return scale(P, W, target, 1.5)
+
+
+def follow_winners(P, genomes, look=104, eta=4.0):
+    """Online learning: every week, more weight to the strategies with the
+    best Sharpe over the last two years (exponential weights)."""
+    E = en.Engine(P, [(str(P.dates[0].date()), str(P.dates[-1].date()))])
+    g = np.asarray(genomes, np.int64)
+    R = pd.DataFrame(E.returns(g).T - P.rf[:, None], P.dates)
+    past = R.shift(1)                       # the return of week t is known at t+1
+    sh = (past.rolling(look, min_periods=52).mean() / past.rolling(look, min_periods=52).std() * 52 ** .5).fillna(0.0)
+    a = np.exp(eta * sh.sub(sh.max(axis=1), axis=0)).to_numpy()
+    a = a / a.sum(1, keepdims=True)
+    W = np.zeros((len(P.dates), len(P.roles)))
+    for i, q in enumerate(g):
+        W += a[:, [i]] * E.weights(q)
+    return pd.DataFrame(W, P.dates, P.roles)
+
+
+def fixed_mix(P):
+    return pd.DataFrame(en.tables(P)[2], P.dates, P.roles)
