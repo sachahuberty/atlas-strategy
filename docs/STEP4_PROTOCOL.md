@@ -106,3 +106,12 @@ Nothing is installed in the live version in this step.
   by 6 points a year in 2008-2021. That is hindsight. The second training
   data set now also gives every stock group the same average return as the
   S&P 500, on top of removing the bond tailwind.
+- 2027-01-02, after four rounds (70 strategies sent, 37 pass), last test
+  still closed. Random strategies averaged by hundreds pass the loop test
+  too, so passing it says the building blocks work, not that our choice of
+  settings does. Two additions:
+  1. every survivor is also compared with a "crowd" of random strategies;
+  2. as is usual once a method is validated, the same methods may be
+     refitted on both periods together (1973-2006 and 2008-2021, eight
+     blocks). Those versions have only the last test as proof, and say so.
+     At most 3 of the 10 places in the last test go to them.
