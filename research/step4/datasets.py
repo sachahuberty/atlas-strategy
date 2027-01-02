@@ -205,6 +205,8 @@ def build() -> None:
 
 
 def load(market: str = "us", final: bool = False) -> DS:
+    # the files were written by this module run as a script
+    sys.modules["__main__"].DS = DS
     if not final:
         assert market == "us"
         return pd.read_pickle(S4 / "open.pkl")

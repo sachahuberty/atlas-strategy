@@ -8,12 +8,11 @@ import candidates as c
 import engine as en
 import flows
 import signals as s
-from datasets import DS, load  # noqa: F401
+from datasets import DS  # noqa: F401
 from evolve import FAM
 from round2 import LAB, best, go, pool
 
 D = c.D
-ds = load()
 
 
 def members():
