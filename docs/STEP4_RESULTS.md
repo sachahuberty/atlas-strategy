@@ -36,7 +36,7 @@ Yearly return / worst drop:
 | Mix of 4 published | 11.5% / -17% | 4.4% / -16% | 6.3% / -11% | 8.4% / -12% | 6.0% / -11% |
 | Nothing chosen | 11.6% / -17% | 5.1% / -16% | 6.0% / -14% | 6.6% / -11% | 5.7% / -10% |
 | Committee, short | 11.2% / -9% | 4.7% / -12% | 5.5% / -11% | 5.3% / -8% | 5.6% / -7% |
-| Index | 11.0% / -47% | 8.5% / -36% | 11.7% / -33% | 1.7% / -42% | 10.5% / -25% |
+| Index | 11.0% / -47% | 8.5% / -36% | 11.7% / -33% | 1.7% / -42% | 10.5% / -24% |
 
 Strategies with machine learning start in 1975 in the older test, when the
 index did 0.50 (13.4% a year).
@@ -61,7 +61,8 @@ index did 0.50 (13.4% a year).
   without any real edge. Over the fixed mix it is +0.11 to +0.16 (8 to
   20%): not proven.
 - **Random strategies pass the last test too**: 22% of single ones, 50% of
-  averages of 40, and all 3 averages of 1,000. Three out of ten is therefore
+  averages of 40, and all 3 averages of 1,000 (14%, 12% and none with short
+  positions and borrowing). Three out of ten is therefore
   no proof of a good choice. What works is the recipe (several asset
   classes, trend, market regimes, averaged widely), not the settings.
 - The three survivors and the other finalists move together (weekly
@@ -69,8 +70,8 @@ index did 0.50 (13.4% a year).
 
 ## Overfitting and underfitting
 
-- **The best of the 300,000 first strategies**, improved by the guided
-  search: Sharpe 1.33 in training, **-0.04** in the loop test.
+- **The best of the first 320,000 strategies** (150,000 random, then a
+  guided search): Sharpe 1.33 in training, **-0.04** in the loop test.
 - **Probability of backtest overfitting** when keeping the single best
   strategy: **74%**. Its Sharpe goes from 1.44 when chosen to 0.58 after.
 - **Nested validation over 48 years** (choose on seven periods, judge on
@@ -78,18 +79,20 @@ index did 0.50 (13.4% a year).
   600 drawn **at random 0.77**, S&P 500 0.57, fixed mix 0.61. No way of
   choosing or weighing (additive model, shrunk mean-variance, greedy
   ensembles) reliably beat the plain average.
-- **Machine learning.** Forecasts correlate 0.33 to 0.48 with the past
-  they were fitted on and 0.10 to 0.13 with the following year; bigger
+- **Machine learning.** Forecasts correlate 0.33 to 0.49 with the past
+  they were fitted on and 0.10 to 0.14 with the following year; bigger
   models fit the past better and the future worse. The network that picks
   weights directly: Sharpe 2.5 to 3.0 on its past, 0.1 to 0.5 the next
   year, dropped. Learning which strategies will do well: no better than
   their average, dropped.
-- **Underfitting**: five designs were weaker in training than the S&P 500
-  or the fixed mix and never reached the test (long/short time-series
-  momentum, portfolio insurance and others), as well as the book's pairs
+- **Underfitting**: six designs and four of the ten published strategies
+  were weaker in training than the S&P 500 or the fixed mix and never
+  reached the test (long/short time-series momentum, portfolio insurance,
+  dual momentum and others), as well as the book's pairs
   and long-short reversal (best training Sharpe -0.12 and 0.04).
 - **Small changes** (half the members, other memory lengths, one week of
-  delay) move the finalists' Sharpe by at most 0.14.
+  delay) move the finalists' Sharpe by at most 0.13 in the loop test and 0.19 in
+  training.
 
 ## What the borrowing versions did
 
