@@ -216,7 +216,7 @@ def regimes(r, rf, macro, S, p) -> pd.DataFrame:
     G["calm"] = (2.2 - 1.2 * v21 / v252).clip(0, 1)
     rk = v21.rolling(1260, min_periods=500).rank(pct=True)
     G["lowvol"] = ((.95 - rk) / .3).clip(0, 1)
-    far = "EM" if "EM" in r else "SMALL"
+    far = "EM" if "EM" in r else "SMALL" if "SMALL" in r else "EQ"
     w = lambda c: S["momavg"][c]
     can = (w(far).fillna(w("SMALL") if "SMALL" in r else w("EQ")).fillna(w("EQ")) > 0).astype(float)
     G["canary"] = (can + (w("MTB") > 0)) / 2
