@@ -49,12 +49,17 @@ def deep(P, files):
 
 def train_stats(W_by_panel, panels):
     """Training results on the two training sets."""
-    from search import score
     out = []
-    for W, P in zip(W_by_panel, panels):
-        E = en.Engine(P)
-        o = E.book(W.to_numpy())[1]
-        out += [o[0], score(np.append(o, 0)[None])[0], o[1], o[2]]
+    import daily
+    import signals as s
+    from datasets import load
+    ds = load()
+    for W, P, tw in zip(W_by_panel, panels, (True, False)):
+        r = ds.r if tw else s.remove_tailwind(ds.r, ds.rf)
+        x = daily.backtest(W["2007-12-20":], r, ds.rf)[0]["2008":"2021"]
+        a = daily.stats(x, ds.rf)
+        b = np.array([daily.stats(x[i:j], ds.rf)["sharpe"] for i, j in s.BLOCKS])
+        out += [a["sharpe"], b.mean() - .5 * b.std(), a["mdd"], a["ret"]]
     return dict(zip("sr score mdd ret sr0 score0 mdd0 ret0".split(), out))
 
 
