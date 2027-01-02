@@ -84,11 +84,18 @@ def _clenow(lp, n):
 
 
 def remove_tailwind(r: pd.DataFrame, rf: pd.Series, a="2008-01-01", b="2021-12-31"):
+    """Training years without hindsight: bonds earn what end-2021 yields
+    offered, and no stock group beats the S&P 500 on average (technology
+    did by 6 points a year, which nobody knew in 2008)."""
     r = r.copy()
     for k, mu in BOND_2021.items():
         if k in r:
             past = (r[k] - rf).loc[a:b].mean() * 252
             r[k] = r[k] - max(past - mu, 0.0) / 252
+    eq = r["EQ"].loc[a:b].mean()
+    for k in STOCKS[1:]:
+        if k in r:
+            r[k] = r[k] - (r[k].loc[a:b].mean() - eq)
     return r
 
 

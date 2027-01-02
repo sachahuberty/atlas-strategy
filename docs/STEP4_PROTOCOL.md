@@ -98,3 +98,11 @@ also pass is reported next to it: it says how hard the test was. If
 nothing passes, the report says so.
 
 Nothing is installed in the live version in this step.
+
+## Amendments (before any strategy was sent to the loop test)
+
+- 2027-01-02, after the first 150,000 random strategies: the training
+  winners were those that always hold technology, which beat the S&P 500
+  by 6 points a year in 2008-2021. That is hindsight. The second training
+  data set now also gives every stock group the same average return as the
+  S&P 500, on top of removing the bond tailwind.

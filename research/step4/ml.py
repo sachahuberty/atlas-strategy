@@ -111,13 +111,13 @@ def wide(x):
 def main(phase):
     t0 = time.time()
     ds = load("us", False)
-    if phase == "train":
+    if phase != "old":
         # the loop test's years must stay unseen: learn from 2006 on
         cut, first, last = pd.Timestamp("2006-01-01"), 2007, 2021
     else:
         cut, first, last = pd.Timestamp("1971-01-01"), 1974, 2006
     jobs, out = [], {}
-    for tw in ((True, False) if phase == "train" else (True,)):
+    for tw in ((True, False) if phase != "old" else (True,)):
         t = table(ds, tw)
         d = t.index.get_level_values(0)
         t = t[(d >= cut) & (d <= pd.Timestamp(f"{last}-12-31"))]
@@ -125,7 +125,7 @@ def main(phase):
         # the last targets may not look past the end of the phase
         t.loc[d > d.unique()[-H - 1], "y"] = np.nan
         for kind in GRID:
-            for j in (range(3) if phase == "train" else [CHOSEN[kind]]):
+            for j in (range(3) if phase == "grid" else [CHOSEN[kind]]):
                 jobs.append((tw, (kind, j, t, first, last, None)))
     with ProcessPoolExecutor(4) as ex:
         for (tw, _), (kind, j, p, dg) in zip(jobs, ex.map(walk, [a for _, a in jobs])):
